@@ -78,6 +78,34 @@ class Musica extends Model
         });
     }
 
+    /**
+     * Números livres entre a primeira e a última música cadastrada, e o
+     * próximo número após a última.
+     *
+     * @return array{faltantes: int[], proximo: int}
+     */
+    public static function numerosDisponiveis(): array
+    {
+        $numeros = static::orderBy('numero')->pluck('numero')->map(fn ($n) => (int) $n)->all();
+
+        if (empty($numeros)) {
+            return ['faltantes' => [], 'proximo' => 1];
+        }
+
+        $primeiro   = $numeros[0];
+        $ultimo     = $numeros[count($numeros) - 1];
+        $existentes = array_flip($numeros);
+        $faltantes  = [];
+
+        for ($n = $primeiro; $n <= $ultimo; $n++) {
+            if (!isset($existentes[$n])) {
+                $faltantes[] = $n;
+            }
+        }
+
+        return ['faltantes' => $faltantes, 'proximo' => $ultimo + 1];
+    }
+
     // Scope para filtrar por tema
     public function scopeByTema($query, $temaId)
     {
