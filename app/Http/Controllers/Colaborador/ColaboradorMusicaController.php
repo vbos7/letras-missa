@@ -39,7 +39,8 @@ class ColaboradorMusicaController extends Controller
         $temas = Tema::orderBy('ordem')->get();
 
         return Inertia::render('colaborador/musicas/create', [
-            'temas' => $temas,
+            'temas'              => $temas,
+            'numerosDisponiveis' => Musica::numerosDisponiveis(),
         ]);
     }
 

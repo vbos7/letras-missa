@@ -45,7 +45,8 @@ class AdminMusicaController extends Controller
         $temas = Tema::orderBy('ordem')->get();
 
         return Inertia::render('admin/musicas/create', [
-            'temas' => $temas,
+            'temas'              => $temas,
+            'numerosDisponiveis' => Musica::numerosDisponiveis(),
         ]);
     }
 

@@ -1,5 +1,9 @@
 import GuiaFormatacao from '@/components/guia-formatacao';
 import LetraEditor from '@/components/letra-editor';
+import NumeroMusicaField, {
+    numeroInicial,
+    type NumerosDisponiveis,
+} from '@/components/numero-musica-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,6 +29,7 @@ interface Tema {
 
 interface Props {
     temas: Tema[];
+    numerosDisponiveis: NumerosDisponiveis;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -32,9 +37,12 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Nova Música', href: '/colaborador/musicas/create' },
 ];
 
-export default function ColaboradorMusicasCreate({ temas }: Props) {
+export default function ColaboradorMusicasCreate({
+    temas,
+    numerosDisponiveis,
+}: Props) {
     const { data, setData, post, processing, errors } = useForm({
-        numero: '',
+        numero: numeroInicial(numerosDisponiveis),
         titulo: '',
         letra: '',
         autor: '',
@@ -76,28 +84,13 @@ export default function ColaboradorMusicasCreate({ temas }: Props) {
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleSubmit} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="numero">
-                                    Número{' '}
-                                    <span className="text-destructive">*</span>
-                                </Label>
-                                <Input
-                                    id="numero"
-                                    type="number"
-                                    value={data.numero}
-                                    onChange={(e) =>
-                                        setData('numero', e.target.value)
-                                    }
-                                    placeholder="Ex: 001"
-                                    className="max-w-xs"
-                                    autoFocus
-                                />
-                                {errors.numero && (
-                                    <p className="text-sm text-destructive">
-                                        {errors.numero}
-                                    </p>
-                                )}
-                            </div>
+                            <NumeroMusicaField
+                                value={data.numero}
+                                onChange={(v) => setData('numero', v)}
+                                numerosDisponiveis={numerosDisponiveis}
+                                error={errors.numero}
+                                className="max-w-xs"
+                            />
 
                             <div className="space-y-2">
                                 <Label>
