@@ -45,6 +45,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 interface Tema {
     id: number;
@@ -189,6 +190,7 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
             const oldIndex = musicas.findIndex((m) => m.id === active.id);
             const newIndex = musicas.findIndex((m) => m.id === over.id);
 
+            const ordemAnterior = musicas;
             const newMusicas = arrayMove(musicas, oldIndex, newIndex);
             setMusicas(newMusicas);
 
@@ -203,6 +205,17 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
                 },
                 {
                     preserveScroll: true,
+                    onSuccess: () =>
+                        toast.success('Ordem das músicas alterada', {
+                            id: 'lista-reordenada',
+                            description: 'A nova ordem já foi salva.',
+                        }),
+                    onError: () => {
+                        setMusicas(ordemAnterior);
+                        toast.error('Não foi possível salvar a nova ordem', {
+                            description: 'A ordem anterior foi mantida.',
+                        });
+                    },
                 },
             );
         }
@@ -224,7 +237,12 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
                         lista: { musicas: Musica[] };
                     };
                     setMusicas(props.lista.musicas);
+                    toast.success(`“${musica.titulo}” adicionada à lista`, {
+                        description: 'A alteração já foi salva.',
+                    });
                 },
+                onError: () =>
+                    toast.error('Não foi possível adicionar a música'),
             },
         );
     };
@@ -239,7 +257,11 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
                         lista: { musicas: Musica[] };
                     };
                     setMusicas(props.lista.musicas);
+                    toast.success(`“${musica.titulo}” removida da lista`, {
+                        description: 'A alteração já foi salva.',
+                    });
                 },
+                onError: () => toast.error('Não foi possível remover a música'),
             });
         }
     };

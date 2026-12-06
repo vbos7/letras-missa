@@ -14,6 +14,7 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Toaster } from 'sonner';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { auth } = usePage<SharedData>().props;
@@ -820,6 +821,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                 </div>
             )}
+
+            {/* Toasts disparados pelas páginas (toast() do sonner) */}
+            <Toaster position="top-right" offset={80} richColors closeButton />
 
             {/* Barra de Consentimento de Cookies */}
             {cookieConsentVisible && (
