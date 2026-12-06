@@ -31,20 +31,19 @@ import {
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import {
     Check,
     GripVertical,
     Pause,
     Play,
     Plus,
-    Save,
     Search,
     Share2,
     Trash2,
     X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 interface Tema {
@@ -126,9 +125,9 @@ function SortableItem({
                 <p className="truncate font-medium text-gray-900">
                     {musica.titulo}
                 </p>
-                {musica.temas && musica.temas.length > 0 && (
-                    <p className="text-xs text-gray-500">
-                        {musica.temas.map((t) => t.nome).join(', ')}
+                {musica.autor && (
+                    <p className="truncate text-xs text-gray-500">
+                        {musica.autor}
                     </p>
                 )}
             </div>
@@ -173,15 +172,47 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
         }),
     );
 
-    const { data, setData, put, processing, errors } = useForm({
-        nome: lista.nome,
-        publica: lista.publica,
-    });
+    // Nome da lista: salvo automaticamente ao parar de digitar
+    const [nome, setNome] = useState(lista.nome);
+    const [erroNome, setErroNome] = useState<string | null>(null);
+    const nomeSalvo = useRef(lista.nome);
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        put(`/listas/${lista.id}`);
+    const salvarNome = (valor: string) => {
+        const limpo = valor.trim();
+        if (!limpo) {
+            setErroNome('O nome da lista é obrigatório.');
+            return;
+        }
+        setErroNome(null);
+        if (limpo === nomeSalvo.current) return;
+
+        router.put(
+            `/listas/${lista.id}`,
+            { nome: limpo, publica: lista.publica },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    nomeSalvo.current = limpo;
+                    toast.success('Nome da lista alterado', {
+                        id: 'lista-nome',
+                        description: 'A alteração já foi salva.',
+                    });
+                },
+                onError: (errors) => {
+                    setErroNome(errors.nome ?? null);
+                    toast.error('Não foi possível salvar o nome da lista');
+                },
+            },
+        );
     };
+
+    useEffect(() => {
+        const timer = setTimeout(() => salvarNome(nome), 800);
+        return () => clearTimeout(timer);
+        // salvarNome lê só valores estáveis; o efeito deve rodar apenas quando o nome muda
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nome]);
 
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -316,16 +347,22 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
                             <h2 className="mb-4 text-lg font-semibold">
                                 Informações
                             </h2>
-                            <form onSubmit={handleSubmit} className="space-y-4">
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    salvarNome(nome);
+                                }}
+                                className="space-y-4"
+                            >
                                 <div>
                                     <label className="mb-1 block text-sm font-medium text-gray-700">
                                         Nome da Lista *
                                     </label>
                                     <input
                                         type="text"
-                                        value={data.nome}
+                                        value={nome}
                                         onChange={(e) =>
-                                            setData('nome', e.target.value)
+                                            setNome(e.target.value)
                                         }
                                         className="w-full rounded-lg border border-gray-300 px-3 py-2"
                                         style={{ borderColor: '#d1d5db' }}
@@ -345,36 +382,17 @@ export default function Edit({ lista, todasMusicas, temas, autores }: Props) {
                                         }}
                                         required
                                     />
-                                    {errors.nome && (
+                                    {erroNome ? (
                                         <p className="mt-1 text-sm text-red-600">
-                                            {errors.nome}
+                                            {erroNome}
+                                        </p>
+                                    ) : (
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            As alterações são salvas
+                                            automaticamente.
                                         </p>
                                     )}
                                 </div>
-
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-white transition-colors disabled:opacity-50"
-                                    style={{
-                                        backgroundColor: processing
-                                            ? '#9CA3AF'
-                                            : '#C7AB65',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        if (!processing)
-                                            e.currentTarget.style.backgroundColor =
-                                                '#B89B55';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (!processing)
-                                            e.currentTarget.style.backgroundColor =
-                                                '#C7AB65';
-                                    }}
-                                >
-                                    <Save className="h-4 w-4" />
-                                    Salvar
-                                </button>
                             </form>
 
                             {/* Compartilhar */}
