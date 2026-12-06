@@ -131,6 +131,33 @@ class AudioController extends Controller
         return back()->with('success', "Áudio #{$musica->numero} {$musica->titulo} baixado com sucesso.");
     }
 
+    public function upload(Request $request, Musica $musica)
+    {
+        $request->validate([
+            'audio' => [
+                'required',
+                'file',
+                'extensions:mp3',
+                'mimetypes:audio/mpeg,audio/mp3,audio/x-mpeg,audio/mpeg3,audio/x-mpeg-3',
+                'max:51200', // 50 MB
+            ],
+        ], [
+            'audio.extensions' => 'O arquivo precisa ser um MP3.',
+            'audio.mimetypes'  => 'O arquivo precisa ser um MP3.',
+            'audio.max'        => 'O arquivo pode ter no máximo 50 MB.',
+        ]);
+
+        $dir = public_path('audio');
+
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $request->file('audio')->move($dir, "{$musica->numero}.mp3");
+
+        return back()->with('success', "Áudio #{$musica->numero} {$musica->titulo} anexado com sucesso.");
+    }
+
     public function destroy(Musica $musica)
     {
         $path = public_path("audio/{$musica->numero}.mp3");
