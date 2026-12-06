@@ -8,6 +8,7 @@ import {
     type FaixaAudio,
 } from '@/hooks/use-audio-player';
 import { esc, formatarLetraHtml, imprimirDocumento } from '@/lib/print';
+import { normalizarBusca } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
@@ -17,11 +18,12 @@ import {
     Music2,
     Pause,
     Play,
+    Search,
     Tag,
     User,
     X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 interface Tema {
     id: number;
@@ -95,6 +97,19 @@ export default function Show({
 
     const [modalAberto, setModalAberto] = useState(false);
     const [listaSelecionada, setListaSelecionada] = useState<number[]>([]);
+    const [buscaLista, setBuscaLista] = useState('');
+
+    const listasFiltradas = useMemo(() => {
+        const termo = normalizarBusca(buscaLista);
+        if (!listas || !termo) return listas ?? [];
+        return listas.filter((l) => normalizarBusca(l.nome).includes(termo));
+    }, [listas, buscaLista]);
+
+    const fecharModal = () => {
+        setModalAberto(false);
+        setListaSelecionada([]);
+        setBuscaLista('');
+    };
     const [toast, setToast] = useState<{
         show: boolean;
         message: string;
@@ -160,8 +175,7 @@ export default function Show({
             );
         });
 
-        setModalAberto(false);
-        setListaSelecionada([]);
+        fecharModal();
     };
 
     return (
@@ -308,14 +322,27 @@ export default function Show({
                                 Adicionar à Lista
                             </h3>
                             <button
-                                onClick={() => {
-                                    setModalAberto(false);
-                                    setListaSelecionada([]);
-                                }}
+                                onClick={fecharModal}
                                 className="rounded-lg p-2 transition-colors hover:bg-gray-100"
                             >
                                 <X className="h-5 w-5" />
                             </button>
+                        </div>
+
+                        <div className="border-b border-gray-200 p-4">
+                            <div className="relative">
+                                <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <input
+                                    type="text"
+                                    value={buscaLista}
+                                    onChange={(e) =>
+                                        setBuscaLista(e.target.value)
+                                    }
+                                    placeholder="Buscar lista..."
+                                    autoFocus
+                                    className="w-full rounded-lg border border-gray-300 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#C7AB65] focus:ring-2 focus:ring-[#C7AB65]/40"
+                                />
+                            </div>
                         </div>
 
                         <div className="max-h-96 overflow-y-auto p-4">
@@ -323,8 +350,13 @@ export default function Show({
                                 Selecione em quais listas deseja adicionar esta
                                 música:
                             </p>
+                            {listasFiltradas.length === 0 && (
+                                <p className="py-6 text-center text-sm text-gray-500">
+                                    Nenhuma lista encontrada.
+                                </p>
+                            )}
                             <div className="space-y-2">
-                                {listas.map((lista) => (
+                                {listasFiltradas.map((lista) => (
                                     <label
                                         key={lista.id}
                                         className={`flex items-center gap-3 rounded-lg border border-gray-200 p-3 transition-colors ${
@@ -393,10 +425,7 @@ export default function Show({
                         <div className="border-t border-gray-200 p-4">
                             <div className="flex gap-3">
                                 <button
-                                    onClick={() => {
-                                        setModalAberto(false);
-                                        setListaSelecionada([]);
-                                    }}
+                                    onClick={fecharModal}
                                     className="flex-1 rounded-lg bg-gray-200 px-4 py-2 font-medium text-gray-700 transition-colors hover:bg-gray-300"
                                 >
                                     Cancelar

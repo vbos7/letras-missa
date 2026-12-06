@@ -106,6 +106,34 @@ class Musica extends Model
         return ['faltantes' => $faltantes, 'proximo' => $ultimo + 1];
     }
 
+    // Ordena resultados de busca por relevância: número exato, depois músicas
+    // com todas as palavras no título, depois no autor, e por fim o resto
+    // (palavras encontradas na letra). Usar junto com scopeSearch.
+    public function scopeOrderByRelevancia($query, $search)
+    {
+        $palavras = preg_split('/[^\p{L}\p{N}]+/u', (string) $search, -1, PREG_SPLIT_NO_EMPTY);
+
+        if (empty($palavras)) {
+            return $query;
+        }
+
+        $isMySQL = DB::connection()->getDriverName() === 'mysql';
+
+        $todasEm = function (string $coluna) use ($palavras, $isMySQL): string {
+            $expr = $isMySQL ? "{$coluna} COLLATE utf8mb4_general_ci" : $coluna;
+
+            return implode(' AND ', array_fill(0, count($palavras), "{$expr} LIKE ?"));
+        };
+
+        $termos = array_map(fn ($p) => "%{$p}%", $palavras);
+        $numero = ctype_digit(trim((string) $search)) ? (int) trim((string) $search) : -1;
+
+        return $query->orderByRaw(
+            "CASE WHEN numero = ? THEN 0 WHEN ({$todasEm('titulo')}) THEN 1 WHEN ({$todasEm('autor')}) THEN 2 ELSE 3 END",
+            [$numero, ...$termos, ...$termos],
+        );
+    }
+
     // Scope para filtrar por tema
     public function scopeByTema($query, $temaId)
     {
