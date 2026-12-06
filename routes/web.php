@@ -72,6 +72,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::prefix('audio')->name('audio.')->group(function () {
         Route::get('/', [AudioController::class, 'index'])->name('index');
         Route::post('/{musica}/download', [AudioController::class, 'download'])->name('download');
+        Route::post('/{musica}/upload', [AudioController::class, 'upload'])->name('upload');
         Route::put('/{musica}/creditos', [AudioController::class, 'atualizarCreditos'])->name('creditos');
         Route::delete('/{musica}', [AudioController::class, 'destroy'])->name('destroy');
     });

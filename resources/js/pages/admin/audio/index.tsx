@@ -35,8 +35,9 @@ import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { AlertTriangle, Download, Info, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Info, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 interface AudioInfo {
     artista: string | null;
@@ -184,6 +185,47 @@ export default function AudioIndex({
                 onFinish: () =>
                     setLoading((prev) => ({ ...prev, [musica.id]: false })),
                 preserveScroll: true,
+            },
+        );
+    };
+
+    // Upload de MP3 já existente: um único input de arquivo oculto,
+    // reaproveitado por todas as linhas.
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [uploadAlvo, setUploadAlvo] = useState<Musica | null>(null);
+    const [uploading, setUploading] = useState<Record<number, boolean>>({});
+
+    const escolherArquivo = (musica: Musica) => {
+        setUploadAlvo(musica);
+        fileInputRef.current?.click();
+    };
+
+    const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        const musica = uploadAlvo;
+        e.target.value = '';
+        if (!file || !musica) return;
+
+        if (
+            musica.has_audio &&
+            !window.confirm(
+                `Substituir o áudio atual de #${musica.numero} ${musica.titulo}?`,
+            )
+        ) {
+            return;
+        }
+
+        setUploading((prev) => ({ ...prev, [musica.id]: true }));
+        router.post(
+            `/admin/audio/${musica.id}/upload`,
+            { audio: file },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onError: (errors) =>
+                    toast.error(errors.audio ?? 'Falha ao anexar o áudio.'),
+                onFinish: () =>
+                    setUploading((prev) => ({ ...prev, [musica.id]: false })),
             },
         );
     };
@@ -340,6 +382,7 @@ export default function AudioIndex({
                                             }
                                             disabled={
                                                 loading[musica.id] ||
+                                                uploading[musica.id] ||
                                                 !urls[musica.id]?.trim()
                                             }
                                         >
@@ -352,6 +395,35 @@ export default function AudioIndex({
                                                 <>
                                                     <Download className="mr-1.5 h-4 w-4" />
                                                     Baixar
+                                                </>
+                                            )}
+                                        </Button>
+
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                escolherArquivo(musica)
+                                            }
+                                            disabled={
+                                                loading[musica.id] ||
+                                                uploading[musica.id]
+                                            }
+                                            title={
+                                                musica.has_audio
+                                                    ? 'Substituir pelo MP3 do computador'
+                                                    : 'Anexar MP3 do computador'
+                                            }
+                                        >
+                                            {uploading[musica.id] ? (
+                                                <>
+                                                    <Spinner className="mr-1.5" />
+                                                    Enviando...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Upload className="mr-1.5 h-4 w-4" />
+                                                    Anexar MP3
                                                 </>
                                             )}
                                         </Button>
@@ -525,6 +597,14 @@ export default function AudioIndex({
                     </CardContent>
                 </Card>
             </div>
+
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept=".mp3,audio/mpeg"
+                className="hidden"
+                onChange={handleUpload}
+            />
 
             {/* Dialog de créditos do áudio */}
             <Dialog
