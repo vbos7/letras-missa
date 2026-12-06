@@ -16,7 +16,7 @@ import {
     Search,
     X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const POR_PAGINA = 20;
 
@@ -120,6 +120,60 @@ interface Musica {
     temas?: Tema[];
 }
 
+interface EstadoCatalogo {
+    busca: string;
+    tema: string;
+    autor: string;
+    ordenacao: string;
+    pagina: number;
+}
+
+const ESTADO_PADRAO: EstadoCatalogo = {
+    busca: '',
+    tema: '',
+    autor: '',
+    ordenacao: 'numero',
+    pagina: 1,
+};
+
+// Estado do catálogo e música clicada, guardados na aba (sessionStorage)
+// para restaurar a tela ao voltar de uma música.
+const CHAVE_ESTADO = 'catalogo:estado';
+const CHAVE_ANCORA = 'catalogo:ancora';
+
+function lerStorage<T>(chave: string): T | null {
+    try {
+        const valor = sessionStorage.getItem(chave);
+        return valor ? (JSON.parse(valor) as T) : null;
+    } catch {
+        return null;
+    }
+}
+
+function gravarStorage(chave: string, valor: unknown) {
+    try {
+        sessionStorage.setItem(chave, JSON.stringify(valor));
+    } catch {
+        // storage indisponível (ex.: navegação privada): só não restaura
+    }
+}
+
+function removerStorage(chave: string) {
+    try {
+        sessionStorage.removeItem(chave);
+    } catch {
+        // idem
+    }
+}
+
+// Menor = mais relevante: número exato, título, autor, depois letra
+function relevancia(musica: Musica, buscaNorm: string): number {
+    if (musica.numero.toString() === buscaNorm) return 0;
+    if (normalizarBusca(musica.titulo).includes(buscaNorm)) return 1;
+    if (normalizarBusca(musica.autor ?? '').includes(buscaNorm)) return 2;
+    return 3;
+}
+
 export default function Index({
     musicas,
     temas,
@@ -129,20 +183,67 @@ export default function Index({
     temas: Tema[];
     autores: string[];
 }) {
-    const [busca, setBusca] = useState('');
+    const [estado, setEstado] = useState<EstadoCatalogo>(ESTADO_PADRAO);
     const [modalAberto, setModalAberto] = useState(false);
-    const [temaSelecionado, setTemaSelecionado] = useState('');
-    const [autorSelecionado, setAutorSelecionado] = useState('');
-    const [ordenacao, setOrdenacao] = useState('numero');
-    const [paginaAtual, setPaginaAtual] = useState(1);
+    const [ancora, setAncora] = useState<number | null>(null);
+    const restaurado = useRef(false);
+
+    const {
+        busca,
+        tema: temaSelecionado,
+        autor: autorSelecionado,
+        ordenacao,
+    } = estado;
+
+    // Mudar qualquer filtro volta para a primeira página
+    const atualizarFiltro = (parcial: Partial<EstadoCatalogo>) =>
+        setEstado((e) => ({ ...e, ...parcial, pagina: 1 }));
+    const setBusca = (busca: string) => atualizarFiltro({ busca });
+    const setTemaSelecionado = (tema: string) => atualizarFiltro({ tema });
+    const setAutorSelecionado = (autor: string) => atualizarFiltro({ autor });
+    const setOrdenacao = (ordenacao: string) => atualizarFiltro({ ordenacao });
+
+    // Restaura filtros, página e posição ao voltar de uma música. Roda antes
+    // da pintura (sem "piscar" a página 1) e fora do render, pois a página
+    // também é renderizada no servidor (SSR).
+    useLayoutEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const temaUrl = params.get('tema');
+        const ancoraSalva = lerStorage<number>(CHAVE_ANCORA);
+        const estadoSalvo = lerStorage<EstadoCatalogo>(CHAVE_ESTADO);
+
+        if (temaUrl) {
+            // Link "Ver mais músicas de <tema>"
+            setEstado({ ...ESTADO_PADRAO, tema: temaUrl });
+        } else if (ancoraSalva !== null && estadoSalvo) {
+            setEstado({ ...ESTADO_PADRAO, ...estadoSalvo });
+            setAncora(ancoraSalva);
+        }
+
+        removerStorage(CHAVE_ANCORA);
+        restaurado.current = true;
+    }, []);
+
+    useEffect(() => {
+        if (restaurado.current) gravarStorage(CHAVE_ESTADO, estado);
+    }, [estado]);
+
+    // Depois de restaurar, posiciona a tela na música de onde o usuário veio
+    useEffect(() => {
+        if (ancora === null) return;
+        document
+            .getElementById(`musica-${ancora}`)
+            ?.scrollIntoView({ block: 'center' });
+        setAncora(null);
+    }, [ancora]);
 
     // Filtragem e ordenação no frontend
     const musicasFiltradas = useMemo(() => {
         let resultado = [...musicas];
+        const buscaNorm = normalizarBusca(busca);
 
         // Filtro de busca (ignora acentuação e pontuação)
-        if (busca.trim()) {
-            const buscaNorm = normalizarBusca(busca);
+        if (buscaNorm) {
             resultado = resultado.filter(
                 (musica) =>
                     musica.numero.toString().includes(buscaNorm) ||
@@ -182,6 +283,14 @@ export default function Index({
                 break;
         }
 
+        // Com busca, os mais relevantes vêm primeiro (o sort é estável, então
+        // a ordenação escolhida vale dentro de cada grupo)
+        if (buscaNorm) {
+            resultado.sort(
+                (a, b) => relevancia(a, buscaNorm) - relevancia(b, buscaNorm),
+            );
+        }
+
         return resultado;
     }, [musicas, busca, temaSelecionado, autorSelecionado, ordenacao]);
 
@@ -190,11 +299,7 @@ export default function Index({
         1,
         Math.ceil(musicasFiltradas.length / POR_PAGINA),
     );
-
-    // Volta para a primeira página sempre que os filtros mudam
-    useEffect(() => {
-        setPaginaAtual(1);
-    }, [busca, temaSelecionado, autorSelecionado, ordenacao]);
+    const paginaAtual = Math.min(estado.pagina, totalPaginas);
 
     const musicasPagina = musicasFiltradas.slice(
         (paginaAtual - 1) * POR_PAGINA,
@@ -202,15 +307,15 @@ export default function Index({
     );
 
     const mudarPagina = (p: number) => {
-        setPaginaAtual(Math.min(Math.max(1, p), totalPaginas));
+        setEstado((e) => ({
+            ...e,
+            pagina: Math.min(Math.max(1, p), totalPaginas),
+        }));
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const limparFiltros = () => {
-        setBusca('');
-        setTemaSelecionado('');
-        setAutorSelecionado('');
-        setOrdenacao('numero');
+        setEstado(ESTADO_PADRAO);
         setModalAberto(false);
     };
 
@@ -368,8 +473,12 @@ export default function Index({
                     {musicasPagina.map((musica) => (
                         <Link
                             key={musica.id}
+                            id={`musica-${musica.id}`}
                             href={`/musicas/${musica.id}`}
-                            className="block rounded-lg bg-white p-4 shadow-sm transition-all hover:scale-[1.01] hover:shadow-md"
+                            onClick={() =>
+                                gravarStorage(CHAVE_ANCORA, musica.id)
+                            }
+                            className="block scroll-mt-24 rounded-lg bg-white p-4 shadow-sm transition-all hover:scale-[1.01] hover:shadow-md"
                         >
                             <div className="flex items-start gap-4">
                                 <div
