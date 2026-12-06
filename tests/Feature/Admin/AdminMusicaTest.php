@@ -2,6 +2,23 @@
 
 use App\Models\{Lista, Musica, Tema, User};
 
+it('busca na letra e mostra primeiro as músicas com o termo no título', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    Musica::factory()->create(['numero' => 5, 'titulo' => 'Glória', 'letra' => 'Glória a Deus, aleluia!']);
+    Musica::factory()->create(['numero' => 10, 'titulo' => 'Santo', 'letra' => 'Hosana, aleluia']);
+    Musica::factory()->create(['numero' => 20, 'titulo' => 'Aleluia, Aleluia', 'letra' => 'Louvai o Senhor']);
+    Musica::factory()->create(['numero' => 30, 'titulo' => 'Cordeiro', 'letra' => 'Tende piedade de nós']);
+
+    $this->actingAs($admin)
+        ->get(route('admin.musicas.index', ['search' => 'aleluia']))
+        ->assertInertia(fn ($page) => $page
+            ->has('musicas.data', 3)
+            ->where('musicas.data.0.numero', 20)
+            ->where('musicas.data.1.numero', 5)
+            ->where('musicas.data.2.numero', 10));
+});
+
 beforeEach(function () {
     $this->admin = User::factory()->create(['is_admin' => true]);
 });

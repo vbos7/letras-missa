@@ -21,7 +21,7 @@ class AdminMusicaController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->search($request->search);
+            $query->search($request->search)->orderByRelevancia($request->search);
         }
 
         $musicas = $query->orderBy('numero')->paginate(20);
